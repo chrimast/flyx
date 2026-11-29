@@ -76,6 +76,58 @@
 
 ### 1. 安装面板（需要 Docker）
 
+#### Docker Compose（默认 SQLite）
+
+把下面的配置保存为 `compose.yaml`。示例使用上游发布的前端和后端镜像，SQLite 保存在 `sqlite_data` 卷的 `/app/data/gost.db`。
+
+```yaml
+services:
+  backend:
+    image: ghcr.io/kure29/flyx-panel-backend:${FLYX_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      DB_TYPE: sqlite
+      DB_PATH: /app/data/gost.db
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      SERVER_ADDR: ":6365"
+      TZ: Asia/Shanghai
+    ports:
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-6365}:6365"
+    volumes:
+      - sqlite_data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:6365/flow/test"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  frontend:
+    image: ghcr.io/kure29/flyx-panel-frontend:${FLYX_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-6366}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  sqlite_data:
+```
+
+新装时在同一目录生成 `.env`，再启动面板。已有 `.env` 时沿用其中的 `JWT_SECRET`。
+
+```bash
+openssl rand -hex 32 | (umask 077; set -C; { printf 'JWT_SECRET='; cat; } > .env)
+docker compose up -d --wait
+```
+
+在服务器本机打开 `http://127.0.0.1:6366`。从局域网的手机或电脑访问时，在 `.env` 中设置 `FRONTEND_BIND=服务器局域网IP`，启动后打开 `http://服务器局域网IP:6366`。初始用户名和密码均为 `admin_user`，首次登录后按提示修改。
+
+接入远端 Agent 时，在「设置 → 基本」填写 Agent 能访问的面板后端地址。直接使用服务器 IP 时，在 `.env` 设置 `BACKEND_BIND` 为该 IP 对应的本机监听地址，放行 `6365/tcp` 后重新运行 `docker compose up -d --wait`。通过域名反代时填写 Agent 可访问的 HTTPS 地址。这个试用配置未挂载 Docker socket，面板内一键升级不可用。
+
+#### 上游安装脚本
+
 ```bash
 curl -L https://github.com/kure29/flyx/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```

@@ -76,6 +76,23 @@ Manage servers, multi-kernel proxy nodes, relay tunnels, subscription distributi
 
 ### 1. Install the Panel (Docker required)
 
+#### Docker Compose (SQLite by default)
+
+Use the [SQLite Compose example](README.md#docker-compose默认-sqlite) as `compose.yaml`. It starts the upstream frontend and backend images and persists `/app/data/gost.db` in the `sqlite_data` volume.
+
+On a fresh install, run the commands below from the same directory. Keep the existing `JWT_SECRET` if you already have a `.env` file.
+
+```bash
+openssl rand -hex 32 | (umask 077; set -C; { printf 'JWT_SECRET='; cat; } > .env)
+docker compose up -d --wait
+```
+
+Open `http://127.0.0.1:6366` on the server. For LAN access, set `FRONTEND_BIND` to the server's LAN IP in `.env` before starting, then open port `6366` on that address. The initial username and password are both `admin_user`. Change them when prompted.
+
+For remote Agents, set the backend address under **Settings → Basic** to an endpoint reachable by the Agents. For direct IP access, set `BACKEND_BIND` and allow TCP port `6365`. A reverse proxy can provide a public HTTPS backend URL. In-panel self-upgrade requires the Docker socket, which this trial setup leaves unmounted.
+
+#### Upstream Install Script
+
 ```bash
 curl -L https://github.com/kure29/flyx/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```
